@@ -1,0 +1,101 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { api, type Task } from '../lib/api';
+
+// The middleware has already redirected signed-out visitors to /sign-in.
+const { tasks } = await api<{ tasks: Task[] }>(Astro, '/api/tasks');
+---
+
+<Layout title="Tasks">
+  <h1>Your tasks</h1>
+
+  <form id="new-task">
+    <input name="title" placeholder="What needs doing?" maxlength="200" required />
+    <button>Add</button>
+  </form>
+
+  {tasks.length === 0 && <p>Nothing here yet. Add your first task above.</p>}
+  <ul id="tasks">
+    {
+      tasks.map((task) => (
+        <li data-id={task.id} class:list={{ completed: task.completed }}>
+          <label>
+            <input type="checkbox" checked={task.completed} />
+            <span>{task.title}</span>
+          </label>
+          <button type="button" class="delete" aria-label={`Delete ${task.title}`}>
+            Delete
+          </button>
+        </li>
+      ))
+    }
+  </ul>
+
+  <script>
+    // Every change goes through the JSON API; reloading then shows the server-rendered result.
+    async function send(method: string, path: string, body?: object) {
+      const res = await fetch(path, {
+        method,
+        headers: body && { 'content-type': 'application/json' },
+        body: body && JSON.stringify(body),
+      });
+      if (res.status === 401) return location.assign('/sign-in');
+      location.reload();
+    }
+
+    const form = document.querySelector<HTMLFormElement>('#new-task')!;
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      send('POST', '/api/tasks', { title: new FormData(form).get('title') });
+    });
+
+    const list = document.querySelector<HTMLUListElement>('#tasks')!;
+    const taskPath = (target: EventTarget | null) =>
+      `/api/tasks/${(target as HTMLElement).closest('li')!.dataset.id}`;
+
+    list.addEventListener('change', (event) => {
+      const { checked } = event.target as HTMLInputElement;
+      send('PATCH', taskPath(event.target), { completed: checked });
+    });
+
+    list.addEventListener('click', (event) => {
+      if ((event.target as HTMLElement).closest('.delete')) send('DELETE', taskPath(event.target));
+    });
+  </script>
+</Layout>
+
+<style>
+  form {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  form input {
+    flex: 1;
+  }
+
+  ul {
+    list-style: none;
+    padding: 0;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .completed span {
+    text-decoration: line-through;
+    opacity: 0.6;
+  }
+</style>

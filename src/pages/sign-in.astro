@@ -1,0 +1,12 @@
+---
+import AuthForm from '../components/AuthForm.astro';
+import Layout from '../layouts/Layout.astro';
+
+if (Astro.locals.user) return Astro.redirect('/');
+---
+
+<Layout title="Sign in">
+  <h1>Sign in</h1>
+  <AuthForm endpoint="/api/auth/sign-in" submitLabel="Sign in" />
+  <p>No account yet? <a href="/sign-up">Sign up</a></p>
+</Layout>
